@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MagicElf · 对局复盘</title>
+<style>
+*{box-sizing:border-box}body{background:#10151c;color:#e4ebf4;font:15px/1.6 system-ui;margin:20px auto;padding:0 16px;max-width:1200px}
+header,nav,.row{display:flex;align-items:center;gap:9px;flex-wrap:wrap}header{justify-content:space-between}
+h1{font-size:21px}b,small,time{color:#80dec6}time{font:16px monospace}
+button,select,article,section{background:#1b2430;color:inherit;border:1px solid #324052;border-radius:9px;padding:10px}
+button,select{cursor:pointer;font-size:14px}button:hover,button:focus,article.active{border-color:#80dec6}
+input{width:100%;accent-color:#80dec6;margin:18px 0}main{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+section,article{padding:16px;margin:12px 0;overflow-wrap:anywhere}article{margin:0}h2{font-size:18px;margin:0 0 6px}
+label{display:block;color:#a0b4cc;font-size:13px;margin:12px 0 5px}span{background:#29394b;padding:4px 8px;border-radius:5px;font-size:14px}
+.tapped{color:#ffc47d}#log{font-size:14px}small{margin-right:12px}summary{cursor:pointer;color:#a0b4cc}
+@media(max-width:700px){main{grid-template-columns:1fr}}
+</style>
+<header><h1>MagicElf　<small>对局复盘</small></h1><time id="clock"></time></header>
+<nav><select id="turn" aria-label="跳转回合"></select><button id="prev">← 上一帧</button><button id="next">下一帧 →</button><button id="end">终局</button><b id="status"></b></nav>
+<input type="range" id="slider" min="0" aria-label="状态帧">
+<main id="board"></main>
+<section id="stack"></section>
+<section><b>最近事件</b><div id="log"></div></section>
+<footer>左右方向键逐帧查看 · 绿色边框表示主动玩家 · ↷ 表示横置 · 未公开的牌以隐藏牌显示</footer>
+<script>
+/*REPLAY*/
+const {frames,events}=replay
+const $=id=>document.getElementById(id)
+function add(parent,tag,text,cls=''){
+  const el=document.createElement(tag)
+  el.textContent=text
+  el.className=cls
+  parent.append(el)
+  return el
+}
+const stamp=t=>new Date(t).toISOString().slice(14,23)
+const turns=[]
+let last
+frames.forEach(({state:s},i)=>{
+  const title='第 '+s.matchScore.gameNumber+' 局 · '+(+s.turnNumber?'回合 '+s.turnNumber:'准备')
+  if(title!==last){
+    turns.push(i)
+    add($('turn'),'option',title).value=i
+    last=title
+  }
+})
+$('slider').max=frames.length-1
+let index=0
+function cards(parent,list){
+  const row=add(parent,'div','','row')
+  if(!list.length) row.textContent='—'
+  for(const c of list){
+    const name=c.name==='Hidden card'?'隐藏牌':c.name
+    const stats=c.types?.includes('Creature')?' '+c.power+'/'+c.toughness:''
+    add(row,'span',(c.tapped?'↷ ':'')+(name||'未知')+stats,c.tapped?'tapped':'')
+  }
+}
+function show(n){
+  index=Math.max(0,Math.min(n,frames.length-1))
+  const {t,state:s,eventCount}=frames[index]
+  $('slider').value=index
+  $('turn').value=turns.findLast(i=>i<=index)
+  $('clock').textContent=stamp(t)+' / '+stamp(frames.at(-1).t)
+  $('status').textContent=s.step+'　'+s.matchScore.winsBySeat.join(' – ')+'　'+(index+1)+' / '+frames.length
+  $('board').replaceChildren()
+  for(const p of s.players){
+    const panel=add($('board'),'article','',p.id===s.activePlayerId?'active':'')
+    add(panel,'h2',p.name+(p.id===s.priorityPlayerId?' · 优先权':'')+(p.hasConceded?' · 已认输':''))
+    add(panel,'b','生命 '+p.life+'　牌库 '+p.librarySize+'　手牌 '+p.handSize)
+    for(const [key,label] of Object.entries({battlefield:'战场',hand:'手牌',graveyard:'坟场',exile:'放逐区'})){
+      const zone=p[key]||[]
+      const fold=key==='graveyard'||key==='exile'
+      const box=fold?add(panel,'details',''):panel
+      add(box,fold?'summary':'label',label+' · '+zone.length)
+      cards(box,zone)
+    }
+  }
+  $('stack').replaceChildren()
+  add($('stack'),'b','堆叠 · '+s.stack.length)
+  cards($('stack'),s.stack.map(x=>({name:x.description||x.sourceCard?.name||x.name})))
+  $('log').replaceChildren()
+  for(const [ms,msg] of events.slice(Math.max(0,eventCount-6),eventCount).reverse()){
+    const line=add($('log'),'div','')
+    add(line,'small',stamp(ms))
+    line.append(msg)
+  }
+}
+$('turn').onchange=e=>show(+e.target.value)
+$('slider').oninput=e=>show(+e.target.value)
+$('prev').onclick=()=>show(index-1)
+$('next').onclick=()=>show(index+1)
+$('end').onclick=()=>show(frames.length-1)
+document.onkeydown=e=>{
+  if(e.target.tagName==='SELECT'||e.target.tagName==='INPUT')return
+  if(['ArrowLeft','ArrowRight'].includes(e.key))show(index+(e.key==='ArrowLeft'?-1:1))
+}
+show(frames.findIndex(f=>f.state.players[0].handSize>0))
+</script></html>

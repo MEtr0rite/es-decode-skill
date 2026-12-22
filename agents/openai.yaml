@@ -1,0 +1,6 @@
+interface:
+  display_name: "Endstep 对局解码"
+  short_description: "自动解码万智牌 Endstep 录像，按回合整理并按需复盘"
+  default_prompt: "用 $endstep-replay 整理我附上的 .esreplay 文件，完成后问我是否需要 AI 复盘。"
+policy:
+  allow_implicit_invocation: true

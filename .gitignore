@@ -1,0 +1,11 @@
+*.esreplay
+*.esreplay.html
+*.events.txt
+*.jsonl
+EndstepResults/
+replay.html
+summary.json
+turns.md
+review*.md
+node_modules/
+.env
